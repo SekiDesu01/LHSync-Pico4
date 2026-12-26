@@ -1,0 +1,6 @@
+id=lhsync
+name=LHSync
+version=v@VERSION@
+versionCode=@CODE@
+author=CreoleVR
+description=Serves the Pico 4 tracking cameras' view of the base stations' laser flashes to LHSync on the PC over the local network (TCP 47280, discovery UDP 47281). A library preloaded into pvrtrackingservice reads the frames while a PC is connected.

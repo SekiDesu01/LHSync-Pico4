@@ -4,6 +4,11 @@ LHSync moves lighthouse-tracked trackers and controllers into the tracking space
 program on the headset (the headset part) reports the light spots its tracking cameras see; the SteamVR driver on the
 PC finds the base stations among them and aligns lighthouse space to the headset.
 
+**This fork adds a rooted Pico 4** ([headsets/pico](headsets/pico/README.md)). It needs Magisk, and the Pico controllers
+switched on. It has been tried on one headset (system 5.13.7) with two 1.0 base stations: a tracker lines up, and shifts
+a little when the wearer turns. The releases and the update check are upstream's and don't include the Pico 4: see its
+README for using it with a released LHSync.
+
 ![LHSync's Status tab: aligned, two base stations seen](docs/app.png)
 
 ## Install

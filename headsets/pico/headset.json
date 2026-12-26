@@ -1,0 +1,4 @@
+{ "id": "pico",
+  "models": [ { "name": "Pico 4", "codenames": ["PICOA8110", "phoenix", "Phoenix"], "hmd_names": ["pico4", "pico 4", "A8110"] } ],
+  "build": { "toolchain": "android-arm64", "output": "LHSync-pico.zip" },
+  "install": { "method": "adb_root_module", "file": "LHSync-pico.zip", "module_id": "lhsync", "replaces": ["pvrcam_tap"] } }

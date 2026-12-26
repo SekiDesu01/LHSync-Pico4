@@ -1,0 +1,27 @@
+{
+  "id": "pico",
+  "version": "2.0.1",
+  "models": [
+    {
+      "name": "Pico 4",
+      "codenames": [
+        "PICOA8110",
+        "phoenix",
+        "Phoenix"
+      ],
+      "hmd_names": [
+        "pico4",
+        "pico 4",
+        "A8110"
+      ]
+    }
+  ],
+  "install": {
+    "method": "adb_root_module",
+    "file": "LHSync-pico.zip",
+    "module_id": "lhsync",
+    "replaces": [
+      "pvrcam_tap"
+    ]
+  }
+}
