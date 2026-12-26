@@ -9,6 +9,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <sys/resource.h>
 #include <sys/system_properties.h>
 
 #include "pico_frame.h"
@@ -32,9 +33,61 @@ static int lab[(PF_W / 16) * (PF_H / 16)];
 static int shift = PF_SHIFT;
 static unsigned frames, raw_peak;
 
+/* The station search runs on one low-priority thread, one waiting frame per camera. The camera threads never wait for
+ * it: a frame that finds its camera's slot taken goes without a spot list. */
+static struct slot {
+  struct pf_job job;
+  int full; /* from the copy until its line is sent */
+  unsigned char img[PF_W * PF_H];
+} slots[PF_CAMS];
+static pthread_mutex_t queue_lock = PTHREAD_MUTEX_INITIALIZER; /* full flags */
+static pthread_cond_t queued = PTHREAD_COND_INITIALIZER;
+static pthread_mutex_t send_lock = PTHREAD_MUTEX_INITIALIZER; /* client, against the search thread */
+
 static void send_line(const char *s, int len) {
   /* A full socket drops the line: the camera thread never waits. */
   if (client >= 0 && len > 0) send(client, s, (size_t)len, MSG_DONTWAIT | MSG_NOSIGNAL);
+}
+
+/* 1 when the frame in img was taken for the search thread. */
+static int queue(const struct pf_job *job) {
+  if (pthread_mutex_trylock(&queue_lock)) return 0;
+  struct slot *s = &slots[job->cam];
+  int ok = !s->full;
+  if (ok) {
+    s->job = *job;
+    memcpy(s->img, img, sizeof s->img);
+    s->full = 1;
+    pthread_cond_signal(&queued);
+  }
+  pthread_mutex_unlock(&queue_lock);
+  return ok;
+}
+
+static void *search(void *arg) {
+  (void)arg;
+  setpriority(PRIO_PROCESS, (id_t)gettid(), 10);
+  static char line[PF_LINE];
+  int next = 0;
+  pthread_mutex_lock(&queue_lock);
+  for (;;) {
+    struct slot *s = NULL;
+    for (int i = 0; i < PF_CAMS && !s; i++)
+      if (slots[(next + i) % PF_CAMS].full) s = &slots[(next + i) % PF_CAMS];
+    if (!s) {
+      pthread_cond_wait(&queued, &queue_lock);
+      continue;
+    }
+    next = (int)(s - slots + 1) % PF_CAMS;
+    pthread_mutex_unlock(&queue_lock);
+    int len = pf_search(&s->job, s->img, line);
+    pthread_mutex_lock(&send_lock);
+    send_line(line, len);
+    pthread_mutex_unlock(&send_lock);
+    pthread_mutex_lock(&queue_lock);
+    s->full = 0;
+  }
+  return NULL;
 }
 
 static void tap(int id, const unsigned char *item) {
@@ -55,7 +108,10 @@ static void tap(int id, const unsigned char *item) {
     unsigned peak;
     unsigned raw10 = pf_convert(buf, img, PF_W * PF_H, shift, &peak);
     char line[PF_LINE];
-    send_line(line, pf_line(&b, &cams[cam], cam, t_us, raw10, img, line));
+    struct pf_job job;
+    int len = pf_line(&b, &cams[cam], cam, t_us, raw10, img, line, &job);
+    if (!len && !queue(&job)) len = pf_format(&job, -1, NULL, line);
+    send_line(line, len);
     if (peak > raw_peak) raw_peak = peak;
     /* The largest raw sample tells whether the shift fits: 10-bit data peaks near 1023. */
     if (++frames % 1000 == 0)
@@ -102,7 +158,9 @@ static void *serve(void *arg) {
       shift = v[0] - '0';
     memset(cams, 0, sizeof cams);
     frames = raw_peak = 0;
+    pthread_mutex_lock(&send_lock);
     client = c;
+    pthread_mutex_unlock(&send_lock);
     pthread_mutex_unlock(&lock);
     atomic_store(&connected, 1);
     char x[16];
@@ -110,7 +168,9 @@ static void *serve(void *arg) {
     }
     atomic_store(&connected, 0);
     pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&send_lock);
     client = -1;
+    pthread_mutex_unlock(&send_lock);
     pthread_mutex_unlock(&lock);
     close(c);
   }
@@ -121,4 +181,5 @@ __attribute__((constructor)) static void start(void) {
   atomic_store(&real_fn, (frame_fn)dlsym(RTLD_NEXT, STR(HOOK)));
   pthread_t t;
   if (!pthread_create(&t, NULL, serve, NULL)) pthread_detach(t);
+  if (!pthread_create(&t, NULL, search, NULL)) pthread_detach(t);
 }

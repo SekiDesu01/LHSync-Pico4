@@ -28,6 +28,6 @@ adb reboot
 ```
 
 Tried on one Pico 4 (system 5.13.7). Camera files `cam0` to `cam3` are assumed to be in the same order on every unit.
-The Pico controllers have to be on.
+It works with the Pico controllers on or off.
 
 Build it again with `python tools/build_headsets.py --only pico` and copy `build/headsets/out/LHSync-pico.zip` here.

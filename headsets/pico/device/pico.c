@@ -101,7 +101,7 @@ static char *factory_rig(size_t *len) {
   char device[PROP_VALUE_MAX] = "";
   __system_property_get("ro.product.device", device);
   size_t o = (size_t)snprintf(out, CAL_MAX,
-                              "{\"kind\":\"lhsync_rig\",\"version\":1,\"dots\":\"dim\","
+                              "{\"kind\":\"lhsync_rig\",\"version\":1,\"dots\":\"dim\",\"blob_px_max\":1600,"
                               "\"headset\":{\"model\":\"Pico 4\",\"codename\":\"%s\"},\"cameras\":[",
                               device);
   for (int id = 0; id < 4; id++) {
